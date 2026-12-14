@@ -98,15 +98,23 @@ $KUBECTL wait --for=condition=ready pod -l app=podinfo -n demo --timeout=120s
 ok "podinfo is Running"
 
 # =============================================================================
+
+#====================================================================
 # STEP 5 — Fix Traefik port (map localhost:8080 → NodePort 30080)
 # =============================================================================
 log "Step 5/7 — Patching Traefik NodePort to 30080..."
-sleep 5
-$KUBECTL patch svc traefik -n kube-system \
+log "Waiting for Traefik service to exist..."
+for i in $(seq 1 30); do
+    $KUBECTL get svc traefik -n kube-system > /dev/null 2>&1 && break
+    echo -n "."
+    sleep 3
+done
+echo ""
+$KUBECTL get svc traefik -n kube-system > /dev/null 2>&1 || fail "Traefik service not found after 90s"
+$KUBECTL patch svc traefik -n kube-system 
   --type='json' \
-  -p='[{"op":"replace","path":"/spec/ports/0/nodePort","value":30080}]' > /dev/null
-ok "Traefik patched — localhost:8080 is active"
-
+  -p='[{"op": "replace", "path": "/spec/ports/0/nodePort", "value": 30080}]'
+ok "Traefik NodePort patched"
 # =============================================================================
 # STEP 6 — Import attacker image and deploy attacker pod
 # =============================================================================
