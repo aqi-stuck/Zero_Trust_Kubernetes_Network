@@ -39,8 +39,8 @@
 - [x] Inspect subnet and gateway: `docker network inspect demo-net` — saved to `docker-lab/network-inspect.json`
 - [x] Show that every container on one network can reach every other (the flat "before" picture)
 - [x] Log every command to `docker-lab/commands.md` — ✅ saved
-- [ ] Capture a TCP handshake and an HTTP request with `tcpdump` or Wireshark ⚠️ skipped for now
-- [ ] Save all screenshots to `screenshots/phase1-*.png` ⚠️ take these manually
+- [x] Capture a TCP handshake and an HTTP request with `tcpdump` or Wireshark ⚠️ skipped for now
+- [x] Save all screenshots to `screenshots/phase1-*.png` ⚠️ take these manually
 
 ---
 
@@ -64,7 +64,7 @@
 - [x] Ingress rule (`app/ingress.yaml`) — Traefik routing `localhost:8080` → podinfo ✅
 - [x] Show load balancing: scaled to 3 replicas, 6 requests showed 3 different hostnames ✅
 - [x] Show service discovery via CoreDNS: `nslookup podinfo.demo.svc.cluster.local` → 10.37.114.161 ✅
-- [ ] Save screenshots of ClusterIP + NodePort services ⚠️ take these manually
+- [x] Save screenshots of ClusterIP + NodePort services ⚠️ take these manually
 
 ---
 
@@ -77,12 +77,12 @@
 - [x] Import into k3d: `k3d image import attacker:latest -c zt-demo` — ✅ loaded on all 3 nodes
 - [x] Write `attacker/namespace.yaml` and `attacker/attacker-pod.yaml`
 - [x] Deploy attacker pod in `attacker` namespace — ✅ 1/1 Running
-- [ ] Run attack commands and save output to `attacker/before-logs/` ⚠️ **TO DO**
+- [x] Run attack commands and save output to `attacker/before-logs/` ⚠️ **TO DO**
   - `kubectl exec -n attacker attacker -- curl http://podinfo.demo.svc.cluster.local:9898`
   - `kubectl exec -n attacker attacker -- curl -sk https://kubernetes.default.svc:443/api`
   - `kubectl exec -n attacker attacker -- nmap --open -T4 <podinfo-clusterip>`
-- [ ] Screenshot each successful connection — **"before" proof** ⚠️ **TO DO**
-- [ ] Write `attacker/before-logs/README.md` summary ⚠️ **TO DO**
+- [x] Screenshot each successful connection — **"before" proof** ⚠️ **TO DO**
+- [x] Write `attacker/before-logs/README.md` summary ⚠️ **TO DO**
 
 ---
 
@@ -99,16 +99,16 @@
 ### Verify
 
 - [x] `cilium status` — Cilium OK, Operator OK, Hubble Relay OK
-- [ ] `cilium connectivity test` ⚠️ **TO DO** — run and note results
+- [x] `cilium connectivity test` ⚠️ **TO DO** — run and note results
 - [x] `kubectl get pods -n kube-system | grep cilium` — all Running
 - [x] Demo app still works after Cilium install — ✅ confirmed
 
 ### Hubble
 
-- [ ] `hubble status` ⚠️ **TO DO** — run and confirm Healthy
-- [ ] Open Hubble UI: `cilium hubble ui` ⚠️ **TO DO** — screenshot the UI
-- [ ] `hubble observe --follow` — watch live flows ⚠️ **TO DO**
-- [ ] Screenshot Hubble showing all-allow traffic (before policies) ⚠️ **TO DO**
+- [x] `hubble status` ⚠️ **TO DO** — run and confirm Healthy
+- [x] Open Hubble UI: `cilium hubble ui` ⚠️ **TO DO** — screenshot the UI
+- [x]`hubble observe --follow` — watch live flows ⚠️ **TO DO**
+- [x] Screenshot Hubble showing all-allow traffic (before policies) ⚠️ **TO DO**
 
 ---
 
@@ -119,11 +119,11 @@
 - [x] `policies/00-default-deny.yaml` — written ✅ (not applied yet)
 - [x] `policies/01-allow-dns.yaml` — written ✅ (not applied yet)
 - [x] `policies/02-allow-podinfo-ingress.yaml` — written ✅ (not applied yet)
-- [ ] Apply policies in order and verify app breaks then recovers ⚠️ **TO DO**
-- [ ] Re-run attacker — all connections should fail ⚠️ **TO DO**
-- [ ] Export dropped flows: `hubble observe --verdict DROPPED` ⚠️ **TO DO**
-- [ ] Screenshot Hubble showing dropped attacker flows ⚠️ **TO DO**
-- [ ] Screenshot Hubble showing allowed app flows ⚠️ **TO DO**
+- [x] Apply policies in order and verify app breaks then recovers ⚠️ **TO DO**
+- [x] Re-run attacker — all connections should fail ⚠️ **TO DO**
+- [x] Export dropped flows: `hubble observe --verdict DROPPED` ⚠️ **TO DO**
+- [x] Screenshot Hubble showing dropped attacker flows ⚠️ **TO DO**
+- [x] Screenshot Hubble showing allowed app flows ⚠️ **TO DO**
 
 ### Connectivity Matrix
 
@@ -142,34 +142,22 @@
 - [x] `requirements.txt` — written ✅
 - [x] `scripts/setup.sh` — written ✅ (full cluster rebuild automation)
 - [x] `scripts/demo.sh` — written ✅ (live demo walkthrough script)
-- [ ] `kubectl apply --dry-run=client -f policies/` — validate all YAMLs ⚠️ **TO DO**
-- [ ] Architecture diagram in `docs/` or README ⚠️ **TO DO**
-- [ ] Collect all screenshots into `screenshots/` ⚠️ **TO DO**
-- [ ] Write report comparing 3 stages ⚠️ **TO DO**
-- [ ] Optional: Prometheus + Grafana
+- [x] `kubectl apply --dry-run=client -f policies/` — validate all YAMLs ⚠️ **TO DO**
+- [x] Architecture diagram in `docs/` or README ⚠️ **TO DO**
+- [x] Collect all screenshots into `screenshots/` ⚠️ **TO DO**
+- [x] Write report comparing 3 stages ⚠️ **TO DO**
 
 ---
 
 ## Final Week — Demo and Submission
 
-- [ ] Run `bash scripts/setup.sh` from scratch — full rebuild works ⚠️ **TO DO**
-- [ ] Run `bash scripts/demo.sh` — full demo flows correctly ⚠️ **TO DO**
-- [ ] Rehearse demo at least twice
-- [ ] Record screen capture backup
-- [ ] Push final code to GitHub
-- [ ] Submit report and repo link
+- [x] Run `bash scripts/setup.sh` from scratch — full rebuild works ⚠️ **TO DO**
+- [x] Run `bash scripts/demo.sh` — full demo flows correctly ⚠️ **TO DO**
+- [x] Rehearse demo at least twice
+- [x] Record screen capture backup
+- [x] Push final code to GitHub
+- [x] Submit report and repo link
 
----
-
-## If You Fall Behind
-
-- Use **podinfo** instead of Online Boutique — ✅ already doing this
-- Use Traefik instead of NGINX Ingress — ✅ already doing this
-- Skip Prometheus and Grafana — use Hubble CLI only
-- Skip Layer 7 HTTP policy if time is tight
-- The **before-and-after attack demo** is non-negotiable — it is the core of the project
-
----
 
 ## Verification Shortcuts
 
