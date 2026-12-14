@@ -10,6 +10,7 @@ screenshots/*.json
 # ── Test/log output ──────────────────────────────────────────────────────────
 *.log
 attacker/before-logs/*.log
+cn_project_checklist.md
 
 # ── Python ───────────────────────────────────────────────────────────────────
 __pycache__/
