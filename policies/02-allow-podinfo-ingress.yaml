@@ -1,0 +1,31 @@
+# =============================================================================
+# Policy: Allow Ingress to podinfo
+# Namespace: demo
+#
+# Allows traffic into podinfo pods on port 9898 from:
+#   - Traefik ingress controller (runs in kube-system namespace)
+#
+# This restores localhost:8080 working after the default-deny is applied.
+# Notice: the attacker namespace is NOT in this allow list — traffic from
+# the attacker namespace remains blocked.
+#
+# Uses label selectors not IP addresses — this policy automatically applies
+# to any new podinfo pod created by scaling, without changing the policy.
+# =============================================================================
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-podinfo-ingress
+  namespace: demo
+spec:
+  endpointSelector:
+    matchLabels:
+      app: podinfo           # applies only to podinfo pods
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system  # allow from Traefik
+    toPorts:
+    - ports:
+      - port: "9898"
+        protocol: TCP

@@ -1,0 +1,29 @@
+# =============================================================================
+# Policy: Allow DNS
+# Namespace: demo
+#
+# Allows all pods in the demo namespace to make DNS queries to CoreDNS
+# (which runs in kube-system). Without this, service names like
+# "podinfo.demo.svc.cluster.local" cannot be resolved and nothing works.
+#
+# This is always the second policy after default-deny — DNS is the
+# foundation every other service communication depends on.
+# =============================================================================
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: demo
+spec:
+  endpointSelector: {}  # applies to ALL pods in demo namespace
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: "53"
+        protocol: UDP
+      - port: "53"
+        protocol: TCP

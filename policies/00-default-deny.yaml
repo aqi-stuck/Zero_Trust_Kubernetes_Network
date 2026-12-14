@@ -1,0 +1,26 @@
+# =============================================================================
+# Policy: Default Deny
+# Namespace: demo
+#
+# Blocks ALL ingress and egress traffic for every pod in the demo namespace.
+# This is the foundation of zero trust — deny everything first, then
+# explicitly allow only the paths the application actually needs.
+#
+# After applying this:
+#   - podinfo stops responding to requests (no ingress allowed)
+#   - pods cannot make DNS lookups (no egress allowed)
+#   - the attacker cannot reach any pod in demo (blocked at source)
+# =============================================================================
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: demo
+spec:
+  endpointSelector: {}  # applies to ALL pods in this namespace
+  ingress:
+  - fromEntities:
+    - "none"            # deny all ingress
+  egress:
+  - toEntities:
+    - "none"            # deny all egress
