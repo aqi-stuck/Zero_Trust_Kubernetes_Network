@@ -4,15 +4,13 @@ Suggested weeks. Change them to match your real deadline.
 
 ## Before You Start: Proposal and Checks
 
-- [ ] Proofread the proposal PDF (name, registration number, date, Sir Ahsan Naseer on the cover)
-- [ ] Submit the proposal on Microsoft Teams before the end of the week
-- [ ] Check Docker works in WSL: `docker --version` and `docker compose version`
-- [ ] Check free RAM (aim for about 6 GB) and free disk space
-- [ ] Install kubectl, Helm and kind (or k3d) in WSL
-- [ ] Create the GitHub repo with folders: docker-lab, cluster, app, policies, attacker, docs, screenshots
-- [ ] Start downloading big images early (slow connection): kindest/node, Cilium images, demo app images
-- [ ] Learn Kubernetes basics: pods, deployments, services, namespaces, `kubectl` (KodeKloud course)
-
+- [x] Proofread the proposal PDF (name, registration number, date, Sir Ahsan Naseer on the cover)
+- [x] Submit the proposal on Microsoft Teams before the end of the week
+- [x] Check Docker works in WSL: `docker --version` and `docker compose version`
+- [x] Check free RAM (aim for about 6 GB) and free disk space
+- [x] Install kubectl, Helm and kind (or k3d) in WSL
+- [x] Create the GitHub repo with folders: docker-lab, cluster, app, policies, attacker, docs, screenshots(.gitkeep used iam so pro)
+- [x] Start downloading big images early (slow connection): kindest/node, Cilium images, demo app images
 ## Week 1: Docker Networking Phase
 
 - [ ] Run two containers on the default bridge and test connecting them by IP
