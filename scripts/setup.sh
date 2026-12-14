@@ -148,7 +148,7 @@ echo ""
 echo "=============================="
 echo "  CILIUM STATUS"
 echo "=============================="
-cilium status --brief
+cilium status
 
 # Test localhost:8080
 echo ""
