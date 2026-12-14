@@ -96,14 +96,6 @@ $KUBECTL apply -f app/
 log "Waiting for podinfo pod..."
 $KUBECTL wait --for=condition=ready pod -l app=podinfo -n demo --timeout=120s
 ok "podinfo is Running"
-
-# STEP 5 — Fix Traefik port (map localhost:8080 → NodePort 30080)
-# =============================================================================
-log "Step 5/7 — Patching Traefik NodePort to 30080..."
-sleep 5
-$KUBECTL patch svc traefik -n kube-system \
-'@
-$new = @'
 # =============================================================================
 # STEP 5 — Fix Traefik port (map localhost:8080 → NodePort 30080)
 # =============================================================================
