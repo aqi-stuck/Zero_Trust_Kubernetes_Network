@@ -1,12 +1,18 @@
 # Zero-Trust Kubernetes Network
 
-**University project demonstrating Zero Trust network segmentation on a local
-Kubernetes cluster using Cilium eBPF-based network policies and Hubble observability.**
+**Most modern applications are not one big program any more. They are split into many small
+services that run in containers, and Kubernetes is used to start them, connect them and keep them
+running. This makes the network inside the cluster very important, because the services are always
+talking to each other.
+The problem is that, by default, a Kubernetes cluster has a flat and open network. Any pod can send
+traffic to any other pod. In this project I will build a small Kubernetes cluster on my own laptop
+using Docker and kind, run a demo shop application on it, and show how open the network really
+is. Then I will fix it using zero-trust rules in Cilium, so that every service can talk only to the
+services it actually needs. I will use Hubble to watch the traffic live and prove that the rules work.**
 
 | | |
 |---|---|
-| **Student** | Syed Aqdas Munir |
-| **Registration** | B24F1373AI030 |
+| **name** | Syed Aqdas Munir |
 | **Cluster runtime** | k3d (Docker-based local K8s) |
 | **CNI** | Cilium 1.15 (Calico as fallback) |
 | **Observability** | Hubble relay + UI |
