@@ -27,21 +27,23 @@
 
 **Goal:** establish the "flat network, no isolation" baseline for the report comparison.
 
-- [ ] Run two containers on the **default bridge** and connect them by IP
-  - `docker run -d --name c1 nginx:alpine`
-  - `docker run -d --name c2 alpine sleep 3600`
-  - `docker exec c2 wget -qO- http://<c1_ip>` — should work
-- [ ] Show that the default bridge has **no container-name DNS**
-  - `docker exec c2 ping c1` — should fail with "bad address"
-- [ ] Create a **custom bridge** and show containers finding each other by name
-  - `docker network create demo-net`
-  - Re-run c1 and c2 with `--network demo-net`
-  - `docker exec c2 ping c1` — should resolve and reply
-- [ ] Try port mapping (`-p 8080:80`) and confirm the host port reaches the container
-- [ ] Inspect subnet and gateway: `docker network inspect demo-net` — save the JSON output to `docker-lab/network-inspect.json`
+- [x] Run two containers on the **default bridge** and connect them by IP
+  - `docker run -d --name zt-c1 nginx:alpine`
+  - `docker run -d --name zt-c2 alpine sleep 3600`
+  - `docker exec zt-c2 wget -qO- http://172.17.0.3` — ✅ nginx HTML returned
+- [x] Show that the default bridge has **no container-name DNS**
+  - `docker exec zt-c2 ping -c 2 zt-c1` — ✅ "ping: bad address 'zt-c1'"
+- [x] Create a **custom bridge** and show containers finding each other by name
+  - `docker network create demo-net` — subnet 172.19.0.0/16
+  - Ran zt-n1 and zt-n2 with `--network demo-net`
+  - `docker exec zt-n2 ping -c 3 zt-n1` — ✅ 0% packet loss, resolved by name
+- [x] Try port mapping (`-p 8888:80`) and confirm the host port reaches the container
+  - `docker run -d --name zt-pm -p 8888:80 nginx:alpine` — ✅ nginx HTML on localhost:8888
+- [x] Inspect subnet and gateway: `docker network inspect demo-net` — saved to `docker-lab/network-inspect.json`
+  - Subnet: 172.19.0.0/16 · Gateway: 172.19.0.1
 - [ ] Capture a TCP handshake and an HTTP request with `tcpdump` or Wireshark
-- [ ] Show that every container on one network can reach every other (the flat "before" picture)
-- [ ] **Log every command as you run it** to `docker-lab/commands.md` — do not reconstruct later
+- [x] Show that every container on one network can reach every other (the flat "before" picture)
+- [x] **Log every command as you run it** to `docker-lab/commands.md` — ✅ saved
 - [ ] Save all screenshots to `screenshots/phase1-*.png`
 
 ---

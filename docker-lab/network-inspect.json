@@ -1,0 +1,56 @@
+[
+    {
+        "Name": "demo-net",
+        "Id": "583e1ed0aa07ed508f0bf6dcd6547f329b730c257fc3dc360272ae954b982315",
+        "Created": "2026-12-14T12:59:42.603726352+05:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+                {
+                    "Subnet": "172.19.0.0/16",
+                    "Gateway": "172.19.0.1"
+                }
+            ]
+        },
+        "Internal": false,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+            "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {},
+        "Labels": {},
+        "Containers": {
+            "637388b57efb531f6d265e344e1638dbc2aba3eaf7efabe9f3a5ad46cfff9396": {
+                "Name": "zt-n2",
+                "EndpointID": "24da2438346aacde69450672c42c6fb12393f77290c880ea9e7a4d8613ae01f6",
+                "MacAddress": "1e:a4:e1:16:ad:07",
+                "IPv4Address": "172.19.0.3/16",
+                "IPv6Address": ""
+            },
+            "936f4129b33be259d67df89a82d98c73da9e8217fcd10840818954ee764b4269": {
+                "Name": "zt-n1",
+                "EndpointID": "1d71319b849b51376a82f75a8c5468e97aed2021c0f0f6f9c00f296dbbc02cc1",
+                "MacAddress": "6e:1b:ce:cf:08:8d",
+                "IPv4Address": "172.19.0.2/16",
+                "IPv6Address": ""
+            }
+        },
+        "Status": {
+            "IPAM": {
+                "Subnets": {
+                    "172.19.0.0/16": {
+                        "IPsInUse": 5,
+                        "DynamicIPsAvailable": 65531
+                    }
+                }
+            }
+        }
+    }
+]

@@ -1,1 +1,31 @@
+# ── Kubernetes credentials ──────────────────────────────────────────────────
+kubeconfig
+*.kubeconfig
+.kube/
+
+# ── Hubble flow dumps (large runtime output, not source artifacts) ───────────
+screenshots/hubble-*.json
+screenshots/*.json
+
+# ── Test/log output ──────────────────────────────────────────────────────────
+*.log
+attacker/before-logs/*.log
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ── OS noise ─────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Secrets ──────────────────────────────────────────────────────────────────
+*.env
+.env
+secrets.yaml
+
+# ── Temp files ───────────────────────────────────────────────────────────────
 docker-daemon.json
