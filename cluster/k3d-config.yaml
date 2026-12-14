@@ -20,5 +20,5 @@ options:
       - arg: "--service-cidr=10.43.0.0/12"
         nodeFilters: ["server:*"]
 ports:
-  - port: "8080:80"
+  - port: "8080:30080"
     nodeFilters: ["loadbalancer"]
