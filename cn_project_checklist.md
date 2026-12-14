@@ -1,94 +1,254 @@
-# Zero-Trust Kubernetes Network Project: Checklist
+# Zero-Trust Kubernetes Network Project — Checklist
 
-Suggested weeks. Change them to match your real deadline.
+> Tool chain: **k3d** (cluster) · **Cilium** (CNI + policy) · **Hubble** (observability) · **Helm** · **kubectl** · **Python 3.11+**
+> Fallback CNI: **Calico** if Cilium fails on your WSL2 kernel.
 
-## Before You Start: Proposal and Checks
+---
+
+## Phase 0 — Setup and Tooling
 
 - [x] Proofread the proposal PDF (name, registration number, date, Sir Ahsan Naseer on the cover)
 - [x] Submit the proposal on Microsoft Teams before the end of the week
-- [x] Check Docker works in WSL: `docker --version` and `docker compose version`
-- [x] Check free RAM (aim for about 6 GB) and free disk space
-- [x] Install kubectl, Helm and kind (or k3d) in WSL
-- [x] Create the GitHub repo with folders: docker-lab, cluster, app, policies, attacker, docs, screenshots(.gitkeep used iam so pro)
-- [x] Start downloading big images early (slow connection): kindest/node, Cilium images, demo app images
-## Week 1: Docker Networking Phase
+- [x] Check Docker works in WSL2: `docker --version` and `docker compose version`
+- [x] Check free RAM (aim for ≥ 6 GB) and free disk (aim for ≥ 20 GB)
+- [x] Install **k3d** in WSL2: `curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash`
+- [x] Install **kubectl**: `sudo apt install kubectl` or via the official binary
+- [x] Install **Helm 3**: `curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash`
+- [x] Install **Cilium CLI**: download from `github.com/cilium/cilium-cli/releases` and place in `PATH`
+- [x] Install **Hubble CLI**: download from `github.com/cilium/hubble/releases` and place in `PATH`
+- [x] Install Python deps: `pip install -r requirements.txt`
+- [x] Create the GitHub repo with folders: `docker-lab/`, `cluster/`, `app/`, `policies/`, `attacker/`, `docs/`, `screenshots/` (`.gitkeep` used)
+- [x] Add a `.gitignore` (at minimum: `kubeconfig`, `*.log`, `*.json` test outputs, `__pycache__/`)
+- [x] Start pulling big images early (slow connection): k3d node image, Cilium images, demo app images
 
-- [ ] Run two containers on the default bridge and test connecting them by IP
-- [ ] Show that the default bridge has no container name DNS
-- [ ] Create a custom bridge network and show containers finding each other by name
-- [ ] Try port mapping (`-p`) and show the host port reaching a container
-- [ ] Look at the subnet and gateway with `docker network inspect`
-- [ ] Capture a TCP handshake and an HTTP request with tcpdump or Wireshark
-- [ ] Show that every container on one network can reach every other (the flat network "before" picture)
-- [ ] Save screenshots and commands in `docker-lab/`
+---
 
-## Week 2: Kubernetes Cluster and Demo App
+## Week 1 — Docker Networking Baseline
 
-- [ ] Write a kind config for a multi-node cluster (1 control plane, 2 workers) with the default CNI disabled
-- [ ] Create the cluster and check with `kubectl get nodes`
-- [ ] Run `docker ps` and screenshot the nodes as containers
-- [ ] Deploy the demo app (podinfo, or Online Boutique if RAM allows) in its own namespace
-- [ ] Expose it with a Service (ClusterIP, then NodePort)
-- [ ] Install an Ingress controller and route by host or path
-- [ ] Show load balancing across replicas (each response shows the pod name)
-- [ ] Show service discovery: resolve a service name from inside a pod (CoreDNS)
-- [ ] Note the pod CIDR and service CIDR
+**Goal:** establish the "flat network, no isolation" baseline for the report comparison.
 
-## Week 3: The Attacker and the "Before" Demo
+- [ ] Run two containers on the **default bridge** and connect them by IP
+  - `docker run -d --name c1 nginx:alpine`
+  - `docker run -d --name c2 alpine sleep 3600`
+  - `docker exec c2 wget -qO- http://<c1_ip>` — should work
+- [ ] Show that the default bridge has **no container-name DNS**
+  - `docker exec c2 ping c1` — should fail with "bad address"
+- [ ] Create a **custom bridge** and show containers finding each other by name
+  - `docker network create demo-net`
+  - Re-run c1 and c2 with `--network demo-net`
+  - `docker exec c2 ping c1` — should resolve and reply
+- [ ] Try port mapping (`-p 8080:80`) and confirm the host port reaches the container
+- [ ] Inspect subnet and gateway: `docker network inspect demo-net` — save the JSON output to `docker-lab/network-inspect.json`
+- [ ] Capture a TCP handshake and an HTTP request with `tcpdump` or Wireshark
+- [ ] Show that every container on one network can reach every other (the flat "before" picture)
+- [ ] **Log every command as you run it** to `docker-lab/commands.md` — do not reconstruct later
+- [ ] Save all screenshots to `screenshots/phase1-*.png`
 
-- [ ] Write a small attacker Dockerfile (nmap, curl, netcat) and put it in `attacker/`
-- [ ] Build the image and load it into the cluster (`kind load docker-image`)
-- [ ] Run the attacker pod in the cluster
-- [ ] Scan the cluster from the attacker pod and list open services
-- [ ] Reach the database (or the backend service) from the attacker pod
-- [ ] Save screenshots and logs as the "before" proof
+---
 
-## Week 4: Cilium and Hubble
+## Week 2 — k3d Cluster and Demo App
 
-- [ ] Install Cilium with Helm (check it works on WSL2)
-- [ ] If Cilium fails on WSL2, switch to Calico and note why in the report
-- [ ] Check Cilium status with `cilium status`
-- [ ] Enable Hubble and open the UI or use the Hubble CLI
-- [ ] Watch live flows between the demo services
-- [ ] Take a Hubble screenshot of normal traffic (all allowed)
-- [ ] Confirm the app still works after switching the network layer
+**Goal:** a running multi-node cluster with a reachable demo app.
 
-## Week 5: Zero-Trust Policies
+### Cluster
 
-- [ ] Write a default-deny policy for the namespace
-- [ ] Show the app breaks and note which flows get dropped in Hubble
-- [ ] Allow DNS traffic (or nothing resolves)
-- [ ] Add allow rules only for the needed paths (for example frontend to backend, backend to database)
-- [ ] Confirm the app works again
-- [ ] Add one Layer 7 rule (allow only specific HTTP methods and paths)
-- [ ] Run the attacker again: scan and database access should now fail
-- [ ] Take Hubble screenshots of dropped traffic and allowed traffic
-- [ ] Keep every policy YAML in `policies/` with a short comment on what it does
+- [ ] Write `cluster/k3d-config.yaml` with these critical fields:
+  - `disableDefaultCNI: true` (removes Flannel so Cilium can own the data plane)
+  - `podCIDR: "10.42.0.0/16"` and `serviceCIDR: "10.43.0.0/12"`
+  - 1 server + 2 agents
+  - At least one `extraPortMapping` for Ingress (e.g. host `8080` → container `30080`)
+- [ ] Create the cluster: `k3d cluster create zt-demo --config cluster/k3d-config.yaml`
+- [ ] Check all nodes are `Ready`: `kubectl get nodes -o wide`
+- [ ] Confirm nodes appear as containers: `docker ps | grep k3d-zt-demo`
+- [ ] Note the pod CIDR and service CIDR shown in the config — record in `cluster/cidrs.md`
 
-## Week 6: Optional Extras and Documentation
+### Demo App
 
-- [ ] Optional: Prometheus and Grafana graph of forwarded vs dropped traffic
-- [ ] Optional: capture packets again inside the cluster and compare with the Docker phase
-- [ ] Write the README (setup steps, commands, how to reproduce)
-- [ ] Draw one diagram of the final architecture
-- [ ] Write the report comparing three stages: flat Docker network, Kubernetes default allow, zero trust with Cilium
-- [ ] Describe limits honestly (local single-machine cluster, simulated attacker, simple demo app)
-- [ ] Collect all screenshots into `screenshots/`
+- [ ] Deploy **podinfo** in its own namespace (`demo`):
+  - `kubectl create namespace demo`
+  - `kubectl apply -n demo -f app/podinfo-deployment.yaml`
+  - `kubectl apply -n demo -f app/podinfo-service.yaml`
+- [ ] Expose first as **ClusterIP**, then as **NodePort** — screenshot both
+- [ ] Install **NGINX Ingress** (k3d-compatible): `kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.9.6/deploy/static/provider/cloud/deploy.yaml`
+- [ ] Create an Ingress rule that routes by host or path to podinfo
+- [ ] Show **load balancing** across replicas: scale to 3 replicas, hit the endpoint repeatedly, confirm different pod names in responses
+- [ ] Show **service discovery** via CoreDNS: `kubectl exec -n demo deploy/podinfo -- nslookup podinfo.demo.svc.cluster.local`
+- [ ] Save screenshots and YAML files in their respective folders
 
-## Final Week: Demo and Submission
+---
 
-- [ ] Script the two-minute demo: attack works, apply policy, attack fails, show Hubble
-- [ ] Rehearse the demo at least twice
-- [ ] Record a screen capture as a backup in case the live demo fails
-- [ ] Practice answers to likely questions (what is zero trust, why default deny, what is lateral movement, why labels instead of IPs)
-- [ ] Push the final code to GitHub and check the repo opens without errors
-- [ ] Do not commit big files or secrets
-- [ ] Submit the report and links as the instructor asks
+## Week 3 — Attacker Pod and "Before" Proof
+
+**Goal:** document exactly what an attacker can do when no network policy exists.
+
+- [ ] Write `attacker/Dockerfile`:
+  ```dockerfile
+  FROM alpine:3.19
+  RUN apk add --no-cache nmap curl netcat-openbsd
+  CMD ["sleep", "infinity"]
+  ```
+- [ ] Build and **import** into k3d (no registry push needed):
+  - `docker build -t attacker:latest attacker/`
+  - `k3d image import attacker:latest -c zt-demo`
+- [ ] Write `attacker/attacker-pod.yaml` and deploy in an `attacker` namespace
+- [ ] From inside the attacker pod, run and **save output** to `attacker/before-logs/`:
+  - Scan the service CIDR: `nmap -sV 10.43.0.0/12`
+  - Curl the demo backend directly: `curl http://podinfo.demo.svc.cluster.local:9898`
+  - Curl the Kubernetes API server: `curl -k https://kubernetes.default.svc:443`
+  - Run netcat against the database port if present
+- [ ] Screenshot each successful connection — these are your **"before" proof**
+- [ ] Write a one-paragraph summary in `attacker/before-logs/README.md` of what an attacker can reach and why this is dangerous
+
+---
+
+## Week 4 — Cilium and Hubble
+
+**Goal:** replace the data plane with Cilium and confirm full observability.
+
+### Install
+
+- [ ] Add the Cilium Helm repo: `helm repo add cilium https://helm.cilium.io/ && helm repo update`
+- [ ] Install Cilium with these flags (all required for k3d + WSL2):
+  ```
+  helm install cilium cilium/cilium --version 1.15.3 \
+    --namespace kube-system \
+    --set kubeProxyReplacement=strict \
+    --set k8sServiceHost=$(kubectl get node -o jsonpath='{.items[0].status.addresses[0].address}') \
+    --set k8sServicePort=6443 \
+    --set hubble.relay.enabled=true \
+    --set hubble.ui.enabled=true
+  ```
+- [ ] If `cilium status` shows BPF masquerade errors on WSL2, re-install adding `--set bpf.masquerade=false`
+- [ ] If Cilium installation fails after two attempts on WSL2, **switch to Calico** and note the reason in the report — skip the Layer 7 rule (Calico does not support L7)
+
+### Verify
+
+- [ ] `cilium status` — all components should show green / `OK`
+- [ ] `cilium connectivity test` — built-in end-to-end test suite; note any failures
+- [ ] `kubectl get pods -n kube-system | grep cilium` — all pods `Running`
+- [ ] Confirm the demo app still works after switching the network layer
+
+### Hubble
+
+- [ ] `hubble status` — relay should be `Healthy`
+- [ ] Port-forward the Hubble UI: `cilium hubble ui` (opens browser at `http://localhost:12000`)
+- [ ] `hubble observe --follow` — watch live flows between demo services
+- [ ] Take a screenshot of Hubble showing **all-allow** traffic (before any policies)
+- [ ] Export a baseline flow sample: `hubble observe --follow --last 100 --output json > screenshots/hubble-before-policy.json`
+
+---
+
+## Week 5 — Zero-Trust Policies
+
+**Goal:** enforce least-privilege network access; prove the attacker is blocked.
+
+### Apply policies in this order (each one is a separate YAML in `policies/`)
+
+- [ ] `policies/00-default-deny.yaml` — deny **all** ingress and egress in the `demo` namespace
+  - Confirm the app **breaks** (expected); note which flows Hubble shows as `DROPPED`
+- [ ] `policies/01-allow-dns.yaml` — allow egress UDP/TCP port 53 to `kube-dns`
+  - Confirm DNS resolution works again inside pods
+- [ ] `policies/02-allow-frontend-backend.yaml` — allow `frontend` → `backend` on port 8080 (label-based selector, not IP)
+- [ ] `policies/03-allow-backend-db.yaml` — allow `backend` → `database` on port 5432 (or the equivalent for podinfo)
+- [ ] `policies/04-layer7-http.yaml` *(Cilium only)* — allow only `GET /api/products` on the backend; block all other methods and paths
+  - Confirm `POST /api/products` returns `403` or is dropped
+
+### Validate with the connectivity matrix (tick each row)
+
+| Source | Destination | Port | Expected | Verified |
+|---|---|---|---|---|
+| `frontend` | `backend` | 8080 | ✅ ALLOW | [ ] |
+| `frontend` | `database` | 5432 | ❌ DENY | [ ] |
+| `attacker` | `frontend` | 80 | ❌ DENY | [ ] |
+| `attacker` | `backend` | 8080 | ❌ DENY | [ ] |
+| `attacker` | `kube-apiserver` | 6443 | ❌ DENY | [ ] |
+| `backend` | `database` | 5432 | ✅ ALLOW | [ ] |
+| any pod | `kube-dns` | 53/UDP | ✅ ALLOW | [ ] |
+
+- [ ] Re-run the attacker commands from Week 3 — **all should fail**
+- [ ] Export dropped flows: `hubble observe --verdict DROPPED --last 200 --output json > screenshots/hubble-dropped.json`
+- [ ] Screenshot Hubble showing red/dropped flows for the attacker
+- [ ] Screenshot Hubble showing allowed flows for legitimate app traffic
+- [ ] Every YAML in `policies/` must have a **comment block** at the top explaining what it does and why
+
+---
+
+## Week 6 — Extras and Documentation
+
+### Optional observability
+
+- [ ] Install Prometheus + Grafana via kube-prometheus-stack Helm chart
+- [ ] Import Cilium Grafana dashboard (ID `15513`)
+- [ ] Graph `cilium_drop_count_total` vs `cilium_forward_count_total`
+- [ ] Capture packets inside the cluster and compare with the Docker phase
+
+### Documentation
+
+- [ ] README is a living document — it should already exist from Week 2 as a skeleton; fill it in now
+- [ ] `kubectl apply --dry-run=client -f policies/` — confirm all YAMLs are valid
+- [ ] Lint policy YAMLs with `kube-linter lint policies/` or `kubeconform`
+- [ ] Draw the final architecture diagram (see `docs/architecture.md` or embed in README)
+  - Show: k3d nodes as containers, `demo` and `attacker` namespaces, Cilium enforcement points, Hubble relay, Ingress
+- [ ] Write the report section comparing three stages: flat Docker, K8s default-allow, zero trust with Cilium
+- [ ] Describe limitations honestly (see **Known Limitations** in README)
+- [ ] Collect all screenshots into `screenshots/` with descriptive filenames
+- [ ] Write `scripts/setup.sh` — a single script that creates the cluster, installs Cilium, deploys the app, and applies all policies (teardown: `k3d cluster delete zt-demo`)
+
+---
+
+## Final Week — Demo and Submission
+
+- [ ] `cilium connectivity test` — one final run; all tests should pass
+- [ ] `kubectl apply --dry-run=client -f app/ -f policies/` — no errors
+- [ ] Script the **two-minute demo**:
+  1. Start: attacker scans freely → backend is reachable
+  2. Apply policies: `kubectl apply -f policies/`
+  3. Re-run attacker: all connections blocked; Hubble shows red flows
+  4. Show legitimate app traffic: still green in Hubble
+- [ ] Rehearse the demo at least **twice** with the full cluster running
+- [ ] Record a screen capture as a backup
+- [ ] Practice answers to likely questions:
+  - What is zero trust and why "never trust, always verify"?
+  - Why default-deny instead of selective deny?
+  - What is lateral movement and how do labels prevent it?
+  - What is eBPF and why does Cilium use it instead of iptables?
+  - What would you add in a real production cluster?
+- [ ] Push final code to GitHub; confirm the repo opens cleanly and all YAMLs render
+- [ ] Do **not** commit: kubeconfig, `*.log`, large JSON dumps, secrets of any kind
+- [ ] Submit the report and repo link as the instructor requires
+
+---
 
 ## If You Fall Behind
 
-- [ ] Use podinfo instead of Online Boutique
-- [ ] Use a single worker node
-- [ ] Switch to Calico if Cilium causes trouble, and skip the Layer 7 rule
-- [ ] Skip Prometheus and Grafana
-- [ ] Keep the before and after attack demo, because it is the core of the project
+- [ ] Use **podinfo** instead of Online Boutique (much lighter, works with 2 GB RAM per node)
+- [ ] Use a **single agent node** (`k3d cluster create zt-demo --agents 1`)
+- [ ] Switch to **Calico** if Cilium fails; skip the Layer 7 rule and note the reason in the report
+- [ ] Skip Prometheus and Grafana; use Hubble CLI flows as the only observability evidence
+- [ ] The **before-and-after attack demo** is non-negotiable — it is the core of the project
+
+---
+
+## Verification Shortcuts
+
+```bash
+# Cluster health
+kubectl get nodes -o wide
+kubectl get pods -A
+
+# Cilium health
+cilium status
+cilium connectivity test
+
+# Hubble
+hubble status
+hubble observe --follow
+hubble observe --verdict DROPPED
+
+# Policy dry-run
+kubectl apply --dry-run=client -f policies/
+
+# Teardown and full rebuild
+k3d cluster delete zt-demo
+bash scripts/setup.sh
+```
