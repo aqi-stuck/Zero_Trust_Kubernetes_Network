@@ -69,12 +69,12 @@
   - `kubectl create namespace demo`
   - `kubectl apply -n demo -f app/podinfo-deployment.yaml`
   - `kubectl apply -n demo -f app/podinfo-service.yaml`
-- [ ] Expose first as **ClusterIP**, then as **NodePort** — screenshot both
-- [ ] Install **NGINX Ingress** (k3d-compatible): `kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.9.6/deploy/static/provider/cloud/deploy.yaml`
-- [ ] Create an Ingress rule that routes by host or path to podinfo
-- [ ] Show **load balancing** across replicas: scale to 3 replicas, hit the endpoint repeatedly, confirm different pod names in responses
-- [ ] Show **service discovery** via CoreDNS: `kubectl exec -n demo deploy/podinfo -- nslookup podinfo.demo.svc.cluster.local`
-- [ ] Save screenshots and YAML files in their respective folders
+- [x] Expose first as **ClusterIP**, then as **NodePort** — screenshot both
+- [x] Install **NGINX Ingress** (k3d-compatible): `kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.9.6/deploy/static/provider/cloud/deploy.yaml`
+- [x] Create an Ingress rule that routes by host or path to podinfo
+- [x] Show **load balancing** across replicas: scale to 3 replicas, hit the endpoint repeatedly, confirm different pod names in responses
+- [x] Show **service discovery** via CoreDNS: `kubectl exec -n demo deploy/podinfo -- nslookup podinfo.demo.svc.cluster.local`
+- [x] Save screenshots and YAML files in their respective folders
 
 ---
 
