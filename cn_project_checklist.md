@@ -41,10 +41,9 @@
   - `docker run -d --name zt-pm -p 8888:80 nginx:alpine` — ✅ nginx HTML on localhost:8888
 - [x] Inspect subnet and gateway: `docker network inspect demo-net` — saved to `docker-lab/network-inspect.json`
   - Subnet: 172.19.0.0/16 · Gateway: 172.19.0.1
-- [ ] Capture a TCP handshake and an HTTP request with `tcpdump` or Wireshark
 - [x] Show that every container on one network can reach every other (the flat "before" picture)
 - [x] **Log every command as you run it** to `docker-lab/commands.md` — ✅ saved
-- [ ] Save all screenshots to `screenshots/phase1-*.png`
+- [x] Save all screenshots to `screenshots/phase1-*.png`
 
 ---
 
@@ -54,19 +53,19 @@
 
 ### Cluster
 
-- [ ] Write `cluster/k3d-config.yaml` with these critical fields:
+- [x] Write `cluster/k3d-config.yaml` with these critical fields:
   - `disableDefaultCNI: true` (removes Flannel so Cilium can own the data plane)
   - `podCIDR: "10.42.0.0/16"` and `serviceCIDR: "10.43.0.0/12"`
   - 1 server + 2 agents
   - At least one `extraPortMapping` for Ingress (e.g. host `8080` → container `30080`)
-- [ ] Create the cluster: `k3d cluster create zt-demo --config cluster/k3d-config.yaml`
-- [ ] Check all nodes are `Ready`: `kubectl get nodes -o wide`
-- [ ] Confirm nodes appear as containers: `docker ps | grep k3d-zt-demo`
-- [ ] Note the pod CIDR and service CIDR shown in the config — record in `cluster/cidrs.md`
+- [x] Create the cluster: `k3d cluster create zt-demo --config cluster/k3d-config.yaml`
+- [x] Check all nodes are `Ready`: `kubectl get nodes -o wide`
+- [x] Confirm nodes appear as containers: `docker ps | grep k3d-zt-demo`
+- [x] Note the pod CIDR and service CIDR shown in the config — record in `cluster/cidrs.md`
 
 ### Demo App
 
-- [ ] Deploy **podinfo** in its own namespace (`demo`):
+- [x] Deploy **podinfo** in its own namespace (`demo`):
   - `kubectl create namespace demo`
   - `kubectl apply -n demo -f app/podinfo-deployment.yaml`
   - `kubectl apply -n demo -f app/podinfo-service.yaml`

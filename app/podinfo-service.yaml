@@ -8,5 +8,5 @@ spec:
      app: podinfo
   ports:
   - port: 9898
-    targetPort:9898
+    targetPort: 9898
   type: ClusterIP

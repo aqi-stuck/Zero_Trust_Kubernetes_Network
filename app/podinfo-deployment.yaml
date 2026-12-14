@@ -1,20 +1,20 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name:podinfo
+  name: podinfo
   namespace: demo
 spec:
   replicas: 1
   selector:
-     matchLabels:
-        app: podinfo
+    matchLabels:
+      app: podinfo
   template:
-     metadata:
-     labels:
+    metadata:
+      labels:
         app: podinfo
-  spec:
-   containers: 
-   - name: podinfo
-     image: stefanprodan/podinfo:6.6.0
-     ports:
-     - containerPort: 9898
+    spec:
+      containers:
+      - name: podinfo
+        image: stefanprodan/podinfo:6.6.0
+        ports:
+        - containerPort: 9898
