@@ -1,151 +1,121 @@
-
+#!/bin/bash
 
 KUBECTL=/snap/bin/kubectl
+CILIUM=/usr/local/bin/cilium
+HUBBLE=/usr/local/bin/hubble
+PROJECT_DIR="/mnt/d/manjaro_files/projects(progress)/Zero_Trust_Kubernetes_Network"
+LOG="$PROJECT_DIR/attacker/before-logs/demo-transcript.txt"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-BOLD='\033[1m'
-NC='\033[0m'
+mkdir -p "$PROJECT_DIR/attacker/before-logs"
+cd "$PROJECT_DIR" || exit 1
+echo "=== demo run $(date) ===" > "$LOG"
 
-pause() {
-    echo ""
-    echo -e "${YELLOW}Press ENTER to continue...${NC}"
-    read -r
-}
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
+
+pause() { echo -e "\n${YELLOW}  >>> Press ENTER to continue...${NC}"; read -r; }
 
 header() {
-    echo ""
-    echo -e "${BOLD}${CYAN}============================================${NC}"
+    echo -e "\n${BOLD}${CYAN}============================================${NC}"
     echo -e "${BOLD}${CYAN}  $1${NC}"
-    echo -e "${BOLD}${CYAN}============================================${NC}"
-    echo ""
+    echo -e "${BOLD}${CYAN}============================================${NC}\n"
+    echo "=== $1 ===" >> "$LOG"
 }
 
+run() {
+    echo -e "${BOLD}+ $*${NC}" | tee -a "$LOG"
+    "$@" 2>&1 | tee -a "$LOG"
+}
 
-header "RESET — Removing any existing policies"
-$KUBECTL delete -f policies/ > /dev/null 2>&1 || true
-echo -e "${GREEN}Clean state — no network policies applied${NC}"
+$CILIUM hubble port-forward >/dev/null 2>&1 &
+HPFPID=$!
+sleep 4
+
+header "RESET"
+$KUBECTL delete --all ciliumnetworkpolicy -n demo >/dev/null 2>&1 || true
+$KUBECTL delete --all ciliumnetworkpolicy -n attacker >/dev/null 2>&1 || true
+echo -e "${GREEN}No policies active${NC}"
+run $KUBECTL get pods -n demo
+run $KUBECTL get pods -n attacker
 pause
 
-
-header "PART 1 — Application is running (baseline)"
-echo "Hitting podinfo through the ingress at localhost:8080:"
-echo ""
-curl -s http://localhost:8080 | python3 -m json.tool 2>/dev/null || curl http://localhost:8080
+header "PART 1 ? App baseline"
+run curl -s --max-time 8 http://localhost:8080
 pause
 
-header "PART 2 — Load balancing across 3 replicas"
-echo "Hitting the endpoint 6 times — watch the hostname change:"
-echo ""
-for i in $(seq 1 6); do
-    curl -s http://localhost:8080 | grep hostname
+header "PART 2 ? Load balancing (6 requests)"
+for i in 1 2 3 4 5 6; do
+    curl -s --max-time 8 http://localhost:8080 | grep hostname | tee -a "$LOG"
 done
 pause
 
+header "PART 3 ? ATTACK (no policies)"
+echo -e "${RED}Attacker namespace -> demo namespace: no isolation exists${NC}\n"
 
-header "PART 3 — ATTACK: Lateral movement (NO policies yet)"
-echo -e "${RED}The attacker is in namespace 'attacker'${NC}"
-echo -e "${RED}The app is in namespace 'demo'${NC}"
-echo -e "${RED}With no policies, the attacker can reach EVERYTHING:${NC}"
-echo ""
-
-echo -e "${BOLD}Attack 1: Reach podinfo from attacker namespace${NC}"
-echo "Command: kubectl exec -n attacker attacker -- curl http://podinfo.demo.svc.cluster.local:9898"
-echo ""
-$KUBECTL exec -n attacker attacker -- curl -s http://podinfo.demo.svc.cluster.local:9898
-echo ""
-echo -e "${RED}^ Attacker reached the app — lateral movement SUCCESSFUL${NC}"
+echo -e "${BOLD}Attack 1: reach podinfo across namespaces${NC}"
+echo "kubectl exec -n attacker attacker -- curl http://podinfo.demo.svc.cluster.local:9898"
+run $KUBECTL exec -n attacker attacker -- curl -s --max-time 10 http://podinfo.demo.svc.cluster.local:9898
+echo -e "\n${RED}^ LATERAL MOVEMENT SUCCESSFUL${NC}"
 pause
 
-echo -e "${BOLD}Attack 2: Reach the Kubernetes API server${NC}"
-echo "Command: kubectl exec -n attacker attacker -- curl -sk https://kubernetes.default.svc:443/api"
-echo ""
-$KUBECTL exec -n attacker attacker -- curl -sk https://kubernetes.default.svc:443/api | head -8
-echo ""
-echo -e "${RED}^ Attacker reached the cluster control plane — DANGEROUS${NC}"
+echo -e "${BOLD}Attack 2: reach Kubernetes API server${NC}"
+echo "kubectl exec -n attacker attacker -- curl -sk https://kubernetes.default.svc:443/api"
+$KUBECTL exec -n attacker attacker -- curl -sk --max-time 10 https://kubernetes.default.svc:443/api 2>&1 | head -6 | tee -a "$LOG"
+echo -e "\n${RED}^ API SERVER REACHABLE ? DANGEROUS${NC}"
 pause
 
+header "PART 4 ? Apply Zero Trust Policies"
 
-header "PART 4 — Applying Zero Trust Policies"
-echo "Applying policies in order:"
-echo ""
+echo -e "${BOLD}Policy 1: default-deny all traffic in demo${NC}"
+run $KUBECTL apply -f policies/00-default-deny.yaml
+echo -e "${YELLOW}App broken (expected)${NC}"
+sleep 3
+curl -s --max-time 4 http://localhost:8080 | head -2 | tee -a "$LOG" || echo "(no response ? policy working)" | tee -a "$LOG"
 
-echo -e "${BOLD}Policy 1: Default deny ALL traffic in demo namespace${NC}"
-$KUBECTL apply -f policies/00-default-deny.yaml
-echo -e "${YELLOW}App is now broken (expected) — all traffic blocked${NC}"
+echo -e "\n${BOLD}Policy 2: allow DNS${NC}"
+run $KUBECTL apply -f policies/01-allow-dns.yaml
 sleep 2
 
-echo ""
-echo -e "${BOLD}Policy 2: Allow DNS lookups${NC}"
-$KUBECTL apply -f policies/01-allow-dns.yaml
-echo -e "${GREEN}DNS works again — pods can resolve service names${NC}"
-sleep 2
+echo -e "\n${BOLD}Policy 3: allow ingress to podinfo from Traefik only${NC}"
+run $KUBECTL apply -f policies/02-allow-podinfo-ingress.yaml
 
-echo ""
-echo -e "${BOLD}Policy 3: Allow ingress traffic to podinfo${NC}"
-$KUBECTL apply -f policies/02-allow-podinfo-ingress.yaml
-echo -e "${GREEN}Legitimate app traffic allowed${NC}"
+echo -e "\n${BOLD}Policy 4: block all egress from attacker${NC}"
+run $KUBECTL apply -f policies/03-block-attacker.yaml
 sleep 3
 pause
 
-
-header "PART 5 — Legitimate traffic still works"
-echo "Hitting localhost:8080 after policies are applied:"
-echo ""
-curl -s http://localhost:8080 | grep -E "hostname|version"
-echo ""
-echo -e "${GREEN}App works — only the declared ingress path is allowed${NC}"
+header "PART 5 ? Legitimate traffic still works"
+run curl -s --max-time 8 http://localhost:8080
+echo -e "\n${GREEN}App works ? only declared Traefik path is allowed${NC}"
 pause
 
+header "PART 6 ? ATTACK (with policies)"
 
-header "PART 6 — ATTACK: Same commands, now BLOCKED"
-echo -e "${GREEN}Zero trust policies are active${NC}"
-echo ""
-
-echo -e "${BOLD}Attack 1: Try to reach podinfo from attacker namespace${NC}"
-echo "Command: kubectl exec -n attacker attacker -- curl --max-time 5 http://podinfo.demo.svc.cluster.local:9898"
-echo ""
-$KUBECTL exec -n attacker attacker -- curl --max-time 5 http://podinfo.demo.svc.cluster.local:9898 2>&1 || true
-echo ""
-echo -e "${GREEN}^ Connection timed out — Cilium DROPPED the packet${NC}"
+echo -e "${BOLD}Attack 1: attacker -> podinfo${NC}"
+echo "kubectl exec -n attacker attacker -- curl --max-time 5 http://podinfo.demo.svc.cluster.local:9898"
+$KUBECTL exec -n attacker attacker -- curl -s --max-time 5 http://podinfo.demo.svc.cluster.local:9898 2>&1 | tee -a "$LOG" || true
+echo -e "${GREEN}^ TIMED OUT ? Cilium dropped the packet${NC}"
 pause
 
-echo -e "${BOLD}Attack 2: Try to reach Kubernetes API server${NC}"
-echo "Command: kubectl exec -n attacker attacker -- curl -sk --max-time 5 https://kubernetes.default.svc:443/api"
-echo ""
-$KUBECTL exec -n attacker attacker -- curl -sk --max-time 5 https://kubernetes.default.svc:443/api 2>&1 || true
-echo ""
-echo -e "${GREEN}^ Blocked — attacker cannot reach the control plane${NC}"
+echo -e "${BOLD}Attack 2: attacker -> API server${NC}"
+echo "kubectl exec -n attacker attacker -- curl -sk --max-time 5 https://kubernetes.default.svc:443/api"
+$KUBECTL exec -n attacker attacker -- curl -sk --max-time 5 https://kubernetes.default.svc:443/api 2>&1 | tee -a "$LOG" || true
+echo -e "${GREEN}^ TIMED OUT ? blocked by policy${NC}"
 pause
 
-# =============================================================================
-# PART 7 — Hubble evidence
-# =============================================================================
-header "PART 7 — Hubble: Visibility of dropped traffic"
-echo "Showing last dropped flows from Hubble:"
-echo ""
-hubble observe --verdict DROPPED --last 20 2>/dev/null || \
-    echo "Run 'cilium hubble ui' to open the Hubble UI in your browser"
-echo ""
-echo -e "${CYAN}For the full visual UI, open a new terminal and run:${NC}"
-echo -e "${CYAN}  cilium hubble ui${NC}"
+header "PART 7 ? Hubble dropped flows"
+$HUBBLE observe --verdict DROPPED --last 20 --namespace attacker 2>/dev/null | tee -a "$LOG" || \
+    $HUBBLE observe --verdict DROPPED --last 20 2>/dev/null | tee -a "$LOG"
+echo -e "\n${CYAN}Browser UI: cilium hubble ui${NC}"
 pause
-
 
 header "DEMO COMPLETE"
-echo -e "${BOLD}What we demonstrated:${NC}"
+echo -e "  ${RED}BEFORE:${NC} attacker reached podinfo + API server"
+echo -e "  ${GREEN}AFTER: ${NC} all attacker paths blocked, app still works"
 echo ""
-echo -e "  ${RED}BEFORE policies:${NC} Attacker freely reached podinfo and the API server"
-echo -e "  ${GREEN}AFTER policies:${NC}  All attacker paths blocked, app still works"
+echo -e "${BOLD}Policies:${NC}"
+$KUBECTL get ciliumnetworkpolicies -A --no-headers 2>/dev/null | awk '{print "  "$1"/"$2}' | tee -a "$LOG"
 echo ""
-echo -e "${BOLD}Key concepts shown:${NC}"
-echo "  • Default-deny: block everything, explicitly allow only what's needed"
-echo "  • Label-based selectors: policies follow pods, not fragile IPs"
-echo "  • Namespace isolation: attacker namespace cannot cross into demo"
-echo "  • Hubble: full east-west traffic visibility"
-echo ""
-echo -e "${GREEN}Policies applied:${NC}"
-$KUBECTL get ciliumnetworkpolicies -n demo 2>/dev/null || $KUBECTL get networkpolicies -n demo
+echo -e "${GREEN}Transcript: attacker/before-logs/demo-transcript.txt${NC}"
+
+kill $HPFPID >/dev/null 2>&1 || true
