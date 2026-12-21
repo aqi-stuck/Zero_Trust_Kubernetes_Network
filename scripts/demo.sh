@@ -1,9 +1,4 @@
 #!/bin/bash
-# =============================================================================
-# Zero Trust Kubernetes — Live Demo Script
-# Run AFTER setup.sh. Walks through the full before/after attack demo.
-# Usage: bash scripts/demo.sh
-# =============================================================================
 
 KUBECTL=/snap/bin/kubectl
 
@@ -29,26 +24,18 @@ header() {
     echo ""
 }
 
-# =============================================================================
-# RESET — make sure no policies are applied before starting
-# =============================================================================
+
 header "RESET — Removing any existing policies"
 $KUBECTL delete -f policies/ > /dev/null 2>&1 || true
 echo -e "${GREEN}Clean state — no network policies applied${NC}"
 pause
 
-# =============================================================================
-# PART 1 — Show the app works (baseline)
-# =============================================================================
 header "PART 1 — Application is running (baseline)"
 echo "Hitting podinfo through the ingress at localhost:8080:"
 echo ""
 curl -s http://localhost:8080 | python3 -m json.tool 2>/dev/null || curl http://localhost:8080
 pause
 
-# =============================================================================
-# PART 2 — Show load balancing
-# =============================================================================
 header "PART 2 — Load balancing across 3 replicas"
 echo "Hitting the endpoint 6 times — watch the hostname change:"
 echo ""
@@ -57,9 +44,6 @@ for i in $(seq 1 6); do
 done
 pause
 
-# =============================================================================
-# PART 3 — ATTACK (before policies) — lateral movement
-# =============================================================================
 header "PART 3 — ATTACK: Lateral movement (NO policies yet)"
 echo -e "${RED}The attacker is in namespace 'attacker'${NC}"
 echo -e "${RED}The app is in namespace 'demo'${NC}"
@@ -82,9 +66,6 @@ echo ""
 echo -e "${RED}^ Attacker reached the cluster control plane — DANGEROUS${NC}"
 pause
 
-# =============================================================================
-# PART 4 — Apply Zero Trust Policies
-# =============================================================================
 header "PART 4 — Applying Zero Trust Policies"
 echo "Applying policies in order:"
 echo ""
@@ -107,9 +88,6 @@ echo -e "${GREEN}Legitimate app traffic allowed${NC}"
 sleep 3
 pause
 
-# =============================================================================
-# PART 5 — Show app still works
-# =============================================================================
 header "PART 5 — Legitimate traffic still works"
 echo "Hitting localhost:8080 after policies are applied:"
 echo ""
@@ -118,9 +96,6 @@ echo ""
 echo -e "${GREEN}App works — only the declared ingress path is allowed${NC}"
 pause
 
-# =============================================================================
-# PART 6 — ATTACK AGAIN (after policies) — blocked
-# =============================================================================
 header "PART 6 — ATTACK: Same commands, now BLOCKED"
 echo -e "${GREEN}Zero trust policies are active${NC}"
 echo ""
@@ -141,9 +116,6 @@ echo ""
 echo -e "${GREEN}^ Blocked — attacker cannot reach the control plane${NC}"
 pause
 
-# =============================================================================
-# PART 7 — Hubble evidence
-# =============================================================================
 header "PART 7 — Hubble: Visibility of dropped traffic"
 echo "Showing last dropped flows from Hubble:"
 echo ""
@@ -154,9 +126,6 @@ echo -e "${CYAN}For the full visual UI, open a new terminal and run:${NC}"
 echo -e "${CYAN}  cilium hubble ui${NC}"
 pause
 
-# =============================================================================
-# SUMMARY
-# =============================================================================
 header "DEMO COMPLETE"
 echo -e "${BOLD}What we demonstrated:${NC}"
 echo ""
