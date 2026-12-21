@@ -4,10 +4,9 @@
 > Fallback CNI: **Calico** if Cilium fails on your WSL2 kernel.
 
 ---
-
+MADE BY NOTION THROUGH NOTION
 ## Phase 0 — Setup and Tooling
 
-- [x] Proofread the proposal PDF (name, registration number, date, Sir Ahsan Naseer on the cover)
 - [x] Submit the proposal on Microsoft Teams before the end of the week
 - [x] Check Docker works in WSL2: `docker --version` and `docker compose version`
 - [x] Check free RAM (aim for ≥ 6 GB) and free disk (aim for ≥ 20 GB)
