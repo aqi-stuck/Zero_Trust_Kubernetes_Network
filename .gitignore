@@ -16,3 +16,4 @@ Thumbs.db
 .env
 secrets.yaml
 docker-daemon.json
+cn_project_checklist.md
