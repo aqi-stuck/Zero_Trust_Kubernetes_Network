@@ -1,12 +1,7 @@
 #!/bin/bash
-# =============================================================================
-# Zero Trust Kubernetes — Full Setup Script
-# Run this after every PC restart to bring the entire demo back up.
-# Usage: bash scripts/setup.sh
-# =============================================================================
+ 
 
-set -e  # stop immediately if any command fails
-
+set -e  
 KUBECTL=/snap/bin/kubectl
 HELM=/snap/bin/helm
 PROJECT_DIR="/mnt/d/manjaro_files/projects(progress)/Zero_Trust_Kubernetes_Network"
@@ -24,9 +19,6 @@ fail() { echo -e "${RED}[FAIL]${NC} $1"; exit 1; }
 
 cd "$PROJECT_DIR" || fail "Could not cd to project directory. Are you running from WSL2?"
 
-# =============================================================================
-# STEP 1 — Docker
-# =============================================================================
 log "Step 1/7 — Checking Docker..."
 if ! docker ps > /dev/null 2>&1; then
     warn "Docker not running. Starting it..."
@@ -35,9 +27,6 @@ if ! docker ps > /dev/null 2>&1; then
 fi
 docker ps > /dev/null 2>&1 && ok "Docker is running" || fail "Docker failed to start"
 
-# =============================================================================
-# STEP 2 — Delete any old cluster and create fresh
-# =============================================================================
 log "Step 2/7 — Creating k3d cluster..."
 if k3d cluster list | grep -q "zt-demo"; then
     warn "Old cluster 'zt-demo' found. Deleting it first..."
@@ -55,9 +44,6 @@ for i in $(seq 1 20); do
 done
 $KUBECTL get nodes > /dev/null 2>&1 || fail "API server not reachable after 60s"
 
-# =============================================================================
-# STEP 3 — Install Cilium
-# =============================================================================
 log "Step 3/7 — Installing Cilium..."
 $HELM repo add cilium https://helm.cilium.io/ > /dev/null 2>&1 || true
 $HELM repo update > /dev/null 2>&1
@@ -85,20 +71,14 @@ echo ""
 $KUBECTL get nodes
 ok "All nodes Ready"
 
-# =============================================================================
-# STEP 4 — Deploy demo app
-# =============================================================================
 log "Step 4/7 — Deploying demo app..."
 $KUBECTL apply -f app/namespace.yaml
 $KUBECTL apply -f app/
 
-# Wait for podinfo pod
 log "Waiting for podinfo pod..."
 $KUBECTL wait --for=condition=ready pod -l app=podinfo -n demo --timeout=120s
 ok "podinfo is Running"
-# =============================================================================
-# STEP 5 — Fix Traefik port (map localhost:8080 → NodePort 30080)
-# =============================================================================
+
 log "Step 5/7 — Patching Traefik NodePort to 30080..."
 
 log "Waiting for Traefik service to exist..."
@@ -116,9 +96,7 @@ $KUBECTL patch svc traefik -n kube-system \
   -p='[{"op":"replace","path":"/spec/ports/0/nodePort","value":30080}]'
 
 ok "Traefik NodePort patched to 30080"
-# =============================================================================
-# STEP 6 — Import attacker image and deploy attacker pod
-# =============================================================================
+
 log "Step 6/7 — Importing attacker image into cluster..."
 k3d image import attacker:latest -c zt-demo > /dev/null 2>&1
 ok "attacker:latest imported into all nodes"
@@ -130,9 +108,7 @@ log "Waiting for attacker pod..."
 $KUBECTL wait --for=condition=ready pod/attacker -n attacker --timeout=60s
 ok "Attacker pod is Running"
 
-# =============================================================================
-# STEP 7 — Final verification
-# =============================================================================
+
 log "Step 7/7 — Final verification..."
 echo ""
 echo "=============================="
