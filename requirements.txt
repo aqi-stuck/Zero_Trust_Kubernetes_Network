@@ -1,57 +1,7 @@
-# Zero-Trust Kubernetes Network — Python dependencies
-#
-# Install: pip install -r requirements.txt
-# Python 3.11+ required
-#
-# Used for: connectivity test scripts, policy YAML validation helpers,
-# flow log parsing, and attacker simulation utilities.
-
-# ---------------------------------------------------------------------------
-# Core
-# ---------------------------------------------------------------------------
-
-# Kubernetes API client — programmatic pod/service queries, exec into pods,
-# read NetworkPolicy and CiliumNetworkPolicy resources without shelling out
 kubernetes==29.0.0
-
-# HTTP testing — probe demo app endpoints, verify allow/deny results
 requests==2.31.0
-
-# YAML parsing — read, validate, and pretty-print NetworkPolicy YAMLs
 PyYAML==6.0.1
-
-# ---------------------------------------------------------------------------
-# Output and CLI
-# ---------------------------------------------------------------------------
-
-# Rich terminal output — connectivity matrix tables, test results, progress
 rich==13.7.0
-
-# CLI argument parsing — test scripts and setup helpers
 click==8.1.7
-
-# Tabular output — connectivity matrix reports saved as plain text
 tabulate==0.9.0
-
-# ---------------------------------------------------------------------------
-# Reliability
-# ---------------------------------------------------------------------------
-
-# Retry logic — handle flaky connectivity during cluster startup and
-# Cilium convergence delays after policy application
 tenacity==8.2.3
-
-# ---------------------------------------------------------------------------
-# Optional — Observability
-# ---------------------------------------------------------------------------
-
-# Prometheus metrics querying — scrape cilium_drop_count_total and
-# cilium_forward_count_total for the report graphs
-# prometheus-client==0.19.0
-
-# ---------------------------------------------------------------------------
-# Optional — Attacker simulation
-# ---------------------------------------------------------------------------
-
-# Lightweight HTTP server for simulating a compromised internal service
-# flask==3.0.2
