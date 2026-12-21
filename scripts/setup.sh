@@ -1,172 +1,100 @@
 #!/bin/bash
 # =============================================================================
-# Zero Trust Kubernetes â€” Full Setup Script
-# Run this after every PC restart to bring the entire demo back up.
+# Zero Trust Kubernetes — Full Setup Script (WSL2 + k3d + Cilium)
+# Brings the whole demo back up after any restart. Logs to cluster/setup-evidence.txt
 # Usage: bash scripts/setup.sh
 # =============================================================================
 
-set -e  # stop immediately if any command fails
-
 KUBECTL=/snap/bin/kubectl
 HELM=/snap/bin/helm
+CILIUM=/usr/local/bin/cilium
 PROJECT_DIR="/mnt/d/manjaro_files/projects(progress)/Zero_Trust_Kubernetes_Network"
+EVID="$PROJECT_DIR/cluster/setup-evidence.txt"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # no colour
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+log()  { echo -e "${BLUE}[SETUP]${NC} $1" | tee -a "$EVID"; }
+ok()   { echo -e "${GREEN}[OK]${NC} $1"   | tee -a "$EVID"; }
+warn() { echo -e "${YELLOW}[WARN]${NC} $1" | tee -a "$EVID"; }
+fail() { echo -e "${RED}[FAIL]${NC} $1"   | tee -a "$EVID"; exit 1; }
 
-log()  { echo -e "${BLUE}[SETUP]${NC} $1"; }
-ok()   { echo -e "${GREEN}[OK]${NC} $1"; }
-warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
-fail() { echo -e "${RED}[FAIL]${NC} $1"; exit 1; }
+cd "$PROJECT_DIR" || fail "cd project dir failed"
+echo "=== setup run $(date) ===" > "$EVID"
 
-cd "$PROJECT_DIR" || fail "Could not cd to project directory. Are you running from WSL2?"
-
-# =============================================================================
-# STEP 1 â€” Docker
-# =============================================================================
-log "Step 1/7 â€” Checking Docker..."
-if ! docker ps > /dev/null 2>&1; then
-    warn "Docker not running. Starting it..."
+# --- Step 1: Docker ----------------------------------------------------------
+log "Step 1/7 — Docker"
+if ! docker ps >/dev/null 2>&1; then
+    warn "Docker down, starting..."
     sudo service docker start
-    sleep 3
+    sleep 5
 fi
-docker ps > /dev/null 2>&1 && ok "Docker is running" || fail "Docker failed to start"
+docker ps >/dev/null 2>&1 || fail "Docker not running"
+ok "Docker running"
 
-# =============================================================================
-# STEP 2 â€” Delete any old cluster and create fresh
-# =============================================================================
-log "Step 2/7 â€” Creating k3d cluster..."
-if k3d cluster list | grep -q "zt-demo"; then
-    warn "Old cluster 'zt-demo' found. Deleting it first..."
-    k3d cluster delete zt-demo
-fi
+# --- Step 2: purge stale state, fixed-subnet network, create cluster ---------
+log "Step 2/7 — Cluster"
+k3d cluster delete zt-demo >/dev/null 2>&1
+docker ps -aq --filter name=k3d-zt-demo | xargs -r docker rm -f >/dev/null 2>&1
+for nw in $(docker network ls --format '{{.Name}}' | grep '^k3d-'); do docker network rm $nw >/dev/null 2>&1; done
+docker volume rm k3d-zt-demo-images >/dev/null 2>&1
+k3d cluster create --config cluster/k3d-config.yaml >/dev/null 2>&1 || fail "cluster create failed"
+ok "Cluster zt-demo created"
 
-k3d cluster create --config cluster/k3d-config.yaml
-ok "Cluster 'zt-demo' created"
+LBIP=$(docker inspect k3d-zt-demo-serverlb --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
+log "LB IP: $LBIP"
+[ "$LBIP" = "172.19.0.5" ] || fail "LB IP is $LBIP, expected 172.19.0.5 (tls-san mismatch — rerun setup)"
 
-# Wait for API server to be reachable
-log "Waiting for API server..."
-for i in $(seq 1 20); do
-    $KUBECTL get nodes > /dev/null 2>&1 && break
-    sleep 3
-done
-$KUBECTL get nodes > /dev/null 2>&1 || fail "API server not reachable after 60s"
+# sanity: LB must serve the apiserver over TLS
+docker run --rm --network k3d-zt-demo alpine:latest sh -c 'apk add --no-cache curl >/dev/null 2>&1; curl -sk --max-time 8 https://'"$LBIP"':6443/version | head -2' | tee -a "$EVID" | grep -q major || fail "apiserver unreachable via LB"
 
-# =============================================================================
-# STEP 3 â€” Install Cilium
-# =============================================================================
-log "Step 3/7 â€” Installing Cilium..."
-$HELM repo add cilium https://helm.cilium.io/ > /dev/null 2>&1 || true
-$HELM repo update > /dev/null 2>&1
-
+# --- Step 3: Cilium ----------------------------------------------------------
+log "Step 3/7 — Cilium"
+$HELM repo add cilium https://helm.cilium.io/ >/dev/null 2>&1
+$HELM repo update >/dev/null 2>&1
 $HELM install cilium cilium/cilium --version 1.15.3 \
   --namespace kube-system \
   --set kubeProxyReplacement=strict \
-  --set k8sServiceHost=172.19.0.2 \
+  --set k8sServiceHost=$LBIP \
   --set k8sServicePort=6443 \
   --set hubble.relay.enabled=true \
-  --set hubble.ui.enabled=true
-
-# Wait for nodes to go Ready
-log "Waiting for nodes to be Ready (this takes ~60 seconds)..."
+  --set hubble.ui.enabled=true >/dev/null 2>&1 || fail "cilium install failed"
+log "Waiting for nodes Ready (up to 5 min)..."
 for i in $(seq 1 30); do
-    READY=$($KUBECTL get nodes --no-headers 2>/dev/null | grep -c " Ready " || true)
-    TOTAL=$($KUBECTL get nodes --no-headers 2>/dev/null | wc -l || true)
-    if [ "$READY" -eq "$TOTAL" ] && [ "$TOTAL" -gt 0 ]; then
-        break
-    fi
-    echo -n "."
-    sleep 5
+    R=$($KUBECTL get nodes --no-headers 2>/dev/null | grep -c Ready)
+    [ "$R" -ge 3 ] && break
+    sleep 10
 done
-echo ""
-$KUBECTL get nodes
+$KUBECTL get nodes | tee -a "$EVID"
+$KUBECTL get nodes --no-headers | grep -q NotReady && fail "nodes still NotReady"
 ok "All nodes Ready"
 
-# =============================================================================
-# STEP 4 â€” Deploy demo app
-# =============================================================================
-log "Step 4/7 â€” Deploying demo app..."
-$KUBECTL apply -f app/namespace.yaml
-$KUBECTL apply -f app/
+# --- Step 4: demo app --------------------------------------------------------
+log "Step 4/7 — Demo app"
+$KUBECTL apply -f app/namespace.yaml | tee -a "$EVID" >/dev/null
+$KUBECTL apply -f app/ | tee -a "$EVID"
+$KUBECTL wait --for=condition=ready pod -l app=podinfo -n demo --timeout=180s >/dev/null 2>&1 || fail "podinfo not ready"
+ok "podinfo running"
 
-# Wait for podinfo pod
-log "Waiting for podinfo pod..."
-$KUBECTL wait --for=condition=ready pod -l app=podinfo -n demo --timeout=120s
-ok "podinfo is Running"
-# =============================================================================
-# STEP 5 â€” Fix Traefik port (map localhost:8080 â†’ NodePort 30080)
-# =============================================================================
-log "Step 5/7 â€” Patching Traefik NodePort to 30080..."
+# --- Step 5: Traefik NodePort 30080 ------------------------------------------
+log "Step 5/7 — Traefik NodePort patch"
+for i in $(seq 1 20); do $KUBECTL get svc traefik -n kube-system >/dev/null 2>&1 && break; sleep 3; done
+$KUBECTL get svc traefik -n kube-system >/dev/null 2>&1 || fail "traefik svc missing"
+$KUBECTL patch svc traefik -n kube-system --type=json -p=[{op:replace,path:/spec/ports/0/nodePort,value:30080}] >/dev/null 2>&1 || fail "traefik patch failed"
+ok "localhost:8080 active"
 
-log "Waiting for Traefik service to exist..."
-for i in $(seq 1 30); do
-    $KUBECTL get svc traefik -n kube-system > /dev/null 2>&1 && break
-    echo -n "."
-    sleep 3
-done
-echo ""
+# --- Step 6: attacker --------------------------------------------------------
+log "Step 6/7 — Attacker"
+docker image inspect attacker:latest >/dev/null 2>&1 || docker build -t attacker:latest attacker/ >/dev/null 2>&1 || fail "attacker build failed"
+k3d image import attacker:latest -c zt-demo >/dev/null 2>&1 || fail "image import failed"
+$KUBECTL apply -f attacker/namespace.yaml | tee -a "$EVID" >/dev/null
+$KUBECTL delete pod attacker -n attacker >/dev/null 2>&1
+$KUBECTL apply -f attacker/attacker-pod.yaml | tee -a "$EVID"
+$KUBECTL wait --for=condition=ready pod/attacker -n attacker --timeout=90s >/dev/null 2>&1 || fail "attacker pod not ready"
+ok "attacker pod running"
 
-$KUBECTL get svc traefik -n kube-system > /dev/null 2>&1 || fail "Traefik service not found after 90s"
-
-$KUBECTL patch svc traefik -n kube-system \
-  --type='json' \
-  -p='[{"op":"replace","path":"/spec/ports/0/nodePort","value":30080}]'
-
-ok "Traefik NodePort patched to 30080"
-# =============================================================================
-# STEP 6 â€” Import attacker image and deploy attacker pod
-# =============================================================================
-log "Step 6/7 â€” Importing attacker image into cluster..."
-k3d image import attacker:latest -c zt-demo > /dev/null 2>&1
-ok "attacker:latest imported into all nodes"
-
-$KUBECTL apply -f attacker/namespace.yaml
-$KUBECTL apply -f attacker/attacker-pod.yaml
-
-log "Waiting for attacker pod..."
-$KUBECTL wait --for=condition=ready pod/attacker -n attacker --timeout=60s
-ok "Attacker pod is Running"
-
-# =============================================================================
-# STEP 7 â€” Final verification
-# =============================================================================
-log "Step 7/7 â€” Final verification..."
-echo ""
-echo "=============================="
-echo "  CLUSTER STATUS"
-echo "=============================="
-$KUBECTL get nodes
-echo ""
-echo "=============================="
-echo "  ALL PODS"
-echo "=============================="
-$KUBECTL get pods -A | grep -v "kube-system\|ingress"
-echo ""
-echo "=============================="
-echo "  CILIUM STATUS"
-echo "=============================="
-cilium status
-
-# Test localhost:8080
-echo ""
-log "Testing localhost:8080..."
-sleep 2
-RESP=$(curl -s --max-time 5 http://localhost:8080 | grep hostname || true)
-if [ -n "$RESP" ]; then
-    ok "localhost:8080 works â€” $RESP"
-else
-    warn "localhost:8080 not responding yet. Run: curl http://localhost:8080"
-fi
-
-echo ""
-echo -e "${GREEN}============================================${NC}"
-echo -e "${GREEN}  SETUP COMPLETE â€” Demo is ready!${NC}"
-echo -e "${GREEN}============================================${NC}"
-echo ""
-echo "  App:      curl http://localhost:8080"
-echo "  Hubble:   cilium hubble ui"
-echo "  Demo:     bash scripts/demo.sh"
-echo ""
+# --- Step 7: verification ----------------------------------------------------
+log "Step 7/7 — Verification"
+$CILIUM status --brief 2>/dev/null | tee -a "$EVID"
+sleep 3
+RESP=$(curl -s --max-time 8 http://localhost:8080 | grep hostname || true)
+[ -n "$RESP" ] && ok "localhost:8080 ? $RESP" || warn "curl 8080 empty — retry shortly"
+echo -e "${GREEN}SETUP COMPLETE${NC}" | tee -a "$EVID"
