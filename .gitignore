@@ -5,12 +5,7 @@ screenshots/hubble-*.json
 screenshots/*.json
 *.log
 attacker/before-logs/*.log
-<<<<<<< HEAD
 cn_project_checklist.md
-
-# ── Python ───────────────────────────────────────────────────────────────────
-=======
->>>>>>> 1a023cc8c5a0b118457e83106127b30258b241b0
 __pycache__/
 *.pyc
 *.pyo
