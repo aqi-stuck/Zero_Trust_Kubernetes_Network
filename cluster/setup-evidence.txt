@@ -1,5 +1,33 @@
-=== setup run Mon Dec 21 20:33:58 PKT 2026 ===
-[0;34m[SETUP][0m Step 1/7 — Docker
+=== setup run Mon Dec 21 23:10:00 PKT 2026 ===
+[0;34m[SETUP][0m Step 1/7 ? Docker
 [0;32m[OK][0m Docker running
-[0;34m[SETUP][0m Step 2/7 — Cluster
-[0;31m[FAIL][0m cluster create failed
+[0;34m[SETUP][0m Step 2/7 ? Cluster
+[0;32m[OK][0m Cluster zt-demo created
+[0;34m[SETUP][0m LB IP: 172.19.0.5
+{
+  "kind": "Status",
+  "apiVersion": "v1",
+[0;34m[SETUP][0m Step 3/7 ? Cilium
+[0;34m[SETUP][0m Waiting for nodes Ready (up to 5 min)...
+NAME                   STATUS   ROLES           AGE   VERSION
+k3d-zt-demo-agent-0    Ready    <none>          95s   v1.35.5+k3s1
+k3d-zt-demo-agent-1    Ready    <none>          95s   v1.35.5+k3s1
+k3d-zt-demo-server-0   Ready    control-plane   98s   v1.35.5+k3s1
+[0;32m[OK][0m All nodes Ready
+[0;34m[SETUP][0m Step 4/7 ? Demo app
+namespace/demo created
+ingress.networking.k8s.io/podinfo created
+namespace/demo unchanged
+deployment.apps/podinfo created
+service/podinfo-nodeport created
+service/podinfo created
+[0;32m[OK][0m podinfo running
+[0;34m[SETUP][0m Step 5/7 ? Traefik NodePort patch
+[0;32m[OK][0m localhost:8080 active
+[0;34m[SETUP][0m Step 6/7 ? Attacker
+namespace/attacker created
+pod/attacker created
+[0;32m[OK][0m attacker pod running
+[0;34m[SETUP][0m Step 7/7 ? Verification
+[0;32m[OK][0m localhost:8080 ?   "hostname": "podinfo-d975c9459-cbq25",
+[0;32mSETUP COMPLETE[0m

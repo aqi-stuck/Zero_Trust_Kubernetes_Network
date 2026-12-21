@@ -1,0 +1,23 @@
+# =============================================================================
+# Policy: Block Attacker Egress
+# Namespace: attacker
+#
+# Blocks ALL egress from every pod in the attacker namespace.
+# This prevents the compromised attacker pod from reaching:
+#   - podinfo in the demo namespace
+#   - the Kubernetes API server
+#   - any other service in the cluster
+#
+# This is applied AFTER the demo of "before" attacks to show
+# that even a pod inside the cluster can be fully isolated.
+# =============================================================================
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: block-attacker-egress
+  namespace: attacker
+spec:
+  endpointSelector: {}
+  egress:
+  - toEntities:
+    - "none"
