@@ -1,32 +1,25 @@
-# ── Kubernetes credentials ──────────────────────────────────────────────────
 kubeconfig
 *.kubeconfig
 .kube/
-
-# ── Hubble flow dumps (large runtime output, not source artifacts) ───────────
 screenshots/hubble-*.json
 screenshots/*.json
-
-# ── Test/log output ──────────────────────────────────────────────────────────
 *.log
 attacker/before-logs/*.log
+<<<<<<< HEAD
 cn_project_checklist.md
 
 # ── Python ───────────────────────────────────────────────────────────────────
+=======
+>>>>>>> 1a023cc8c5a0b118457e83106127b30258b241b0
 __pycache__/
 *.pyc
 *.pyo
 .venv/
 venv/
-
-# ── OS noise ─────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
-
-# ── Secrets ──────────────────────────────────────────────────────────────────
 *.env
 .env
 secrets.yaml
-
-# ── Temp files ───────────────────────────────────────────────────────────────
 docker-daemon.json
+cn_project_checklist.md

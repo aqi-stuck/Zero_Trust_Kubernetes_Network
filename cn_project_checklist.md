@@ -14,6 +14,7 @@ A practical Kubernetes network security project using **k3d, Cilium, Hubble, Hel
 - **Python 3.11+** — Supporting scripts and dependencies
 
 ---
+<<<<<<< HEAD
 
 ## Phase 0 — Environment Setup
 
@@ -53,6 +54,23 @@ python3 --version
 # Install Python dependencies
 pip install -r requirements.txt
 ```
+=======
+MADE BY NOTION THROUGH NOTION
+## Phase 0 — Setup and Tooling
+
+- [x] Submit the proposal on Microsoft Teams before the end of the week
+- [x] Check Docker works in WSL2: `docker --version` and `docker compose version`
+- [x] Check free RAM (aim for ≥ 6 GB) and free disk (aim for ≥ 20 GB)
+- [x] Install **k3d** in WSL2: `curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash`
+- [x] Install **kubectl**: via snap
+- [x] Install **Helm 3**: via snap
+- [x] Install **Cilium CLI**: v0.20.3 installed at `/usr/local/bin/cilium`
+- [x] Install **Hubble CLI**: installed
+- [x] Install Python deps: `pip install -r requirements.txt`
+- [x] Create the GitHub repo with folders: `docker-lab/`, `cluster/`, `app/`, `policies/`, `attacker/`, `docs/`, `screenshots/` (`.gitkeep` used)
+- [x] Add a `.gitignore`
+- [x] Start pulling big images early: k3d, Cilium, Hubble, rancher/k3s all pulled
+>>>>>>> 1a023cc8c5a0b118457e83106127b30258b241b0
 
 ---
 
